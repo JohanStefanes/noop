@@ -105,24 +105,24 @@ final class SleepStagerTests: XCTestCase {
 
     // MARK: - Daytime false-sleep guard (#90)
 
-    /// A 70-min still, LOW-HR daytime window is rejected: even though its HR dips, it is
-    /// shorter than the daytime minimum (90 min), so it's the dominant false-positive a
-    /// sedentary daytime stretch produces. The preceding active block lifts the day HR
-    /// baseline so the HR test would otherwise PASS — proving the rejection is the duration
-    /// gate, not the HR gate.
-    func testDaytimeShortLowHRWindowRejected() {
-        let dayStart = daytimeStart(10)           // 10:00 active context
-        let dayDur = 3 * 60 * 60                   // 3 h awake, moving, HR 72
-        let dayGrav = activeGravity(start: dayStart, durationS: dayDur)
-        let dayHR = hrStream(start: dayStart, durationS: dayDur, bpm: 72)
-
-        let napStart = dayStart + dayDur           // 13:00, center 13:35 → daytime band
-        let napDur = 70 * 60                        // 70 min < 90 min daytime minimum
-        let napGrav = stillGravity(start: napStart, durationS: napDur)
-        let napHR = hrStream(start: napStart, durationS: napDur, bpm: 50)
-
-        let sessions = SleepStager.detectSleep(hr: dayHR + napHR, gravity: dayGrav + napGrav)
-        XCTAssertTrue(sessions.isEmpty, "a 70-min daytime still window must be rejected by the guard")
+    /// A short afternoon nap registers when its HR dips clearly (≤ 0.90 × day baseline); a short still
+    /// stretch with only a shallow dip (66 vs 72, which a ≥ 90-min nap would pass) and one under
+    /// `shortNapMinMin` stay rejected.
+    func testDaytimeShortNap() {
+        func run(napMin: Int, bpm: Int) -> [SleepSession] {
+            let dayStart = daytimeStart(10)           // 10:00 active context
+            let dayDur = 3 * 60 * 60                   // 3 h awake, moving, HR 72
+            let napStart = dayStart + dayDur           // 13:00 → daytime band
+            return SleepStager.detectSleep(
+                hr: hrStream(start: dayStart, durationS: dayDur, bpm: 72)
+                    + hrStream(start: napStart, durationS: napMin * 60, bpm: bpm),
+                gravity: activeGravity(start: dayStart, durationS: dayDur)
+                    + stillGravity(start: napStart, durationS: napMin * 60))
+        }
+        XCTAssertEqual(run(napMin: 30, bpm: 50).count, 1, "a 30-min nap with a deep HR dip registers")
+        XCTAssertEqual(run(napMin: 70, bpm: 50).count, 1, "a 70-min nap with a deep HR dip registers")
+        XCTAssertTrue(run(napMin: 30, bpm: 66).isEmpty, "a short still stretch with a shallow dip is rejected")
+        XCTAssertTrue(run(napMin: 15, bpm: 50).isEmpty, "a still stretch under shortNapMinMin is rejected")
     }
 
     /// A 120-min still, genuine-dip daytime nap STILL registers: ≥ 90 min AND its resting HR

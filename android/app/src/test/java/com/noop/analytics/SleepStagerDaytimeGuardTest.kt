@@ -11,8 +11,8 @@ import org.junit.Test
  * Tests SleepStager's daytime false-sleep guard (#90). A long, still, sedentary daytime
  * stretch is gravity-indistinguishable from a real nap, so the gravity spine alone
  * misclassifies it as sleep. The guard holds a window whose CENTER falls in the local
- * daytime band [11,20) to a stricter bar — ≥ daytimeMinSleepMin (90 min) AND a genuine
- * resting-HR dip below the day baseline. Overnight windows are UNCHANGED.
+ * daytime band [11,20) to a stricter bar — ≥ shortNapMinMin (20 min) AND a genuine
+ * resting-HR dip below the day baseline (deeper under daytimeMinSleepMin). Overnight windows are UNCHANGED.
  *
  * Faithful Kotlin mirror of the daytime-guard cases in SleepStagerTests.swift; same
  * reference midnight, same thresholds, same scenarios.
@@ -43,21 +43,22 @@ class SleepStagerDaytimeGuardTest {
         (0 until durationS).map { HrSample(deviceId = dev, ts = start + it, bpm = bpm) }
 
     @Test
-    fun daytimeShortLowHRWindowRejected() {
-        // 3 h active context (HR 72) lifts the day HR baseline so the HR test would PASS;
-        // the 70-min daytime still window is then rejected purely by the < 90 min gate.
-        val dayStart = startAtHour(10)
-        val dayDur = 3 * 60 * 60
-        val dayGrav = activeGravity(dayStart, dayDur)
-        val dayHR = hrStream(dayStart, dayDur, 72)
-
-        val napStart = dayStart + dayDur // 13:00, center 13:35 → daytime band
-        val napDur = 70 * 60 // 70 min < 90 min daytime minimum
-        val napGrav = stillGravity(napStart, napDur)
-        val napHR = hrStream(napStart, napDur, 50)
-
-        val sessions = SleepStager.detectSleep(hr = dayHR + napHR, gravity = dayGrav + napGrav)
-        assertTrue("a 70-min daytime still window must be rejected by the guard", sessions.isEmpty())
+    fun daytimeShortNap() {
+        // Mirrors Swift testDaytimeShortNap: a deep dip (50 vs 72) keeps a short nap; a shallow one (66)
+        // or a stretch under shortNapMinMin does not.
+        fun run(napMin: Int, bpm: Int): List<DetectedSleep> {
+            val dayStart = startAtHour(10)
+            val dayDur = 3 * 60 * 60
+            val napStart = dayStart + dayDur // 13:00 → daytime band
+            return SleepStager.detectSleep(
+                hr = hrStream(dayStart, dayDur, 72) + hrStream(napStart, napMin * 60, bpm),
+                gravity = activeGravity(dayStart, dayDur) + stillGravity(napStart, napMin * 60),
+            )
+        }
+        assertEquals("a 30-min nap with a deep HR dip registers", 1, run(30, 50).size)
+        assertEquals("a 70-min nap with a deep HR dip registers", 1, run(70, 50).size)
+        assertTrue("a short still stretch with a shallow dip is rejected", run(30, 66).isEmpty())
+        assertTrue("a still stretch under shortNapMinMin is rejected", run(15, 50).isEmpty())
     }
 
     @Test

@@ -123,6 +123,9 @@ public enum SleepStager {
     /// A daytime window must run at least this long (minutes) to count — short still
     /// daytime stretches are the dominant false-positive and are rejected outright.
     public static let daytimeMinSleepMin: Int = 90
+    /// A short afternoon nap (at least this many minutes, under `daytimeMinSleepMin`) is kept too, but only
+    /// with the deeper `morningReonsetRestingHRMult` dip; it is also exempt from the overnight `minSleepMin`.
+    public static let shortNapMinMin: Int = 20
     /// A daytime window's resting HR (lowest 5-min rolling mean) must be at or below
     /// baseline × this to confirm a real cardiac dip. Stricter than the overnight 1.05:
     /// a true nap dips BELOW the waking-day median, sedentary stillness does not.
@@ -1056,10 +1059,11 @@ public enum SleepStager {
     /// real nap, so it is rejected — sedentary daytime stillness without a measured HR dip
     /// is far more likely than an unmonitored nap, and this path can never touch the night.
     static func passesDaytimeGuard(_ p: Period, restingHR: Int?, baseline: Double?) -> Bool {
-        let daytimeMinSleepS = daytimeMinSleepMin * 60
-        if (p.end - p.start) < daytimeMinSleepS { return false }
+        let span = p.end - p.start
+        if span < shortNapMinMin * 60 { return false }
         guard let baseline = baseline, let resting = restingHR else { return false }
-        return Double(resting) <= baseline * daytimeRestingHRMult
+        let mult = span < daytimeMinSleepMin * 60 ? morningReonsetRestingHRMult : daytimeRestingHRMult
+        return Double(resting) <= baseline * mult
     }
 
     /// H7 morning-stillness nap suppression (#531). Returns true = KEEP, false = REJECT, for a daytime block
@@ -1508,7 +1512,11 @@ public enum SleepStager {
             firstSleepStart = min(firstSleepStart, p.start)
             lastSleepEnd = max(lastSleepEnd, p.end)
             let spanMin = (p.end - p.start) / 60
-            if (p.end - p.start) <= minSleepS {
+            let isShortNap = (p.end - p.start) <= minSleepS
+                && isDaytimeCenter(p, tzOffsetSeconds: tzOffsetSeconds)
+                && passesDaytimeGuard(p, restingHR: sessionRestingHR(start: p.start, end: p.end, hr: hrS),
+                                      baseline: baseline)
+            if (p.end - p.start) <= minSleepS, !isShortNap {
                 minSleepDrops += 1
                 traceSink?(GateTrace.runLine(index: runIndex, startTs: p.start, endTs: p.end,
                     verdict: .dropped, gate: "minSleepMin",

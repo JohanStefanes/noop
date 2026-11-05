@@ -118,6 +118,12 @@ object SleepStager {
     const val daytimeMinSleepMin: Int = 90
 
     /**
+     * A short afternoon nap (at least this many minutes, under [daytimeMinSleepMin]) is kept too, but only
+     * with the deeper [morningReonsetRestingHRMult] dip; it is also exempt from the overnight [minSleepMin].
+     */
+    const val shortNapMinMin: Int = 20
+
+    /**
      * A daytime window's resting HR (lowest 5-min rolling mean) must be at or below
      * baseline × this to confirm a real cardiac dip. Stricter than the overnight 1.05:
      * a true nap dips BELOW the waking-day median, sedentary stillness does not.
@@ -1217,10 +1223,11 @@ object SleepStager {
      * far more likely than an unmonitored nap, and this path can never touch the night.
      */
     internal fun passesDaytimeGuard(p: Period, restingHR: Int?, baseline: Double?): Boolean {
-        val daytimeMinSleepS = (daytimeMinSleepMin * 60).toLong()
-        if ((p.end - p.start) < daytimeMinSleepS) return false
+        val span = p.end - p.start
+        if (span < shortNapMinMin * 60L) return false
         if (baseline == null || restingHR == null) return false
-        return restingHR.toDouble() <= baseline * daytimeRestingHRMult
+        val mult = if (span < daytimeMinSleepMin * 60L) morningReonsetRestingHRMult else daytimeRestingHRMult
+        return restingHR.toDouble() <= baseline * mult
     }
 
     /**
@@ -1695,7 +1702,10 @@ object SleepStager {
             firstSleepStart = minOf(firstSleepStart, p.start)
             lastSleepEnd = maxOf(lastSleepEnd, p.end)
             val spanMin = ((p.end - p.start) / 60).toInt()
-            if ((p.end - p.start) <= minSleepS) {
+            val isShortNap = (p.end - p.start) <= minSleepS &&
+                isDaytimeCenter(p, tzOffsetSeconds) &&
+                passesDaytimeGuard(p, sessionRestingHR(start = p.start, end = p.end, hr = hrS), baseline)
+            if ((p.end - p.start) <= minSleepS && !isShortNap) {
                 minSleepDrops += 1
                 traceSink?.invoke(SleepStagerTrace.runLine(runIndex, p.start, p.end,
                     SleepStagerTrace.Verdict.DROPPED, "minSleepMin", "spanMin=$spanMin minSleepMin=$minSleepMin"))
