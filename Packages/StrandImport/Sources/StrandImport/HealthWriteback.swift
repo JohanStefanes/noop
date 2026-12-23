@@ -218,6 +218,22 @@ public enum HealthWriteback {
         appleHealthExternalUUID(kind: "workout", identity: "\(startTs)")
     }
 
+    // MARK: - Workout values HealthKit accepts
+
+    /// A workout's energy or distance as it may go into a HealthKit sample: finite and above zero, else nil.
+    public static func exportableAmount(_ value: Double?) -> Double? {
+        guard let value, value.isFinite, value > 0 else { return nil }
+        return value
+    }
+
+    /// Whether a workout's span is positive and within every one of `maxDurations` (seconds), the limits
+    /// HealthKit sets on the sample types the workout is written with. Empty means no limit applies.
+    public static func workoutSpanIsExportable(startTs: Int, endTs: Int, maxDurations: [Double]) -> Bool {
+        guard endTs > startTs else { return false }
+        let span = Double(endTs) - Double(startTs)
+        return maxDurations.allSatisfy { span <= $0 }
+    }
+
     // MARK: - #1503 stranded-records sweep completion tracking
     //
     // The one-off sweep that clears Apple Health records written under the OLD device-id-keyed

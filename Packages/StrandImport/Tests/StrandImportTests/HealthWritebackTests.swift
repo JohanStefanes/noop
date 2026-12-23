@@ -354,4 +354,21 @@ final class HealthWritebackTests: XCTestCase {
         XCTAssertTrue(HealthWriteback.nightIsStillOpen(endTs: 1_000, newestHeartRateTs: 1_000, now: 1_000 + 2 * 3_600 - 1))
         XCTAssertFalse(HealthWriteback.nightIsStillOpen(endTs: 1_000, newestHeartRateTs: 1_000, now: 1_000 + 2 * 3_600))
     }
+
+    func testOnlyFinitePositiveAmountsAreExportable() {
+        XCTAssertEqual(HealthWriteback.exportableAmount(412.5), 412.5)
+        for bad: Double? in [nil, 0, -3, .nan, .infinity] {
+            XCTAssertNil(HealthWriteback.exportableAmount(bad))
+        }
+    }
+
+    func testAWorkoutLongerThanAnyLimitIsNotExportable() {
+        let day = 86_400.0
+        XCTAssertTrue(HealthWriteback.workoutSpanIsExportable(startTs: 1_000, endTs: 4_600, maxDurations: [4 * day]))
+        XCTAssertTrue(HealthWriteback.workoutSpanIsExportable(startTs: 0, endTs: 4 * 86_400, maxDurations: [4 * day]))
+        XCTAssertFalse(HealthWriteback.workoutSpanIsExportable(startTs: 0, endTs: 4 * 86_400 + 1, maxDurations: [4 * day]))
+        XCTAssertFalse(HealthWriteback.workoutSpanIsExportable(startTs: 0, endTs: 2 * 86_400, maxDurations: [4 * day, day]))
+        XCTAssertTrue(HealthWriteback.workoutSpanIsExportable(startTs: 0, endTs: 9 * 86_400, maxDurations: []))
+        XCTAssertFalse(HealthWriteback.workoutSpanIsExportable(startTs: 5, endTs: 5, maxDurations: []))
+    }
 }
