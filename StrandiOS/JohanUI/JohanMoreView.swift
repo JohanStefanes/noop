@@ -51,7 +51,9 @@ struct JohanMoreView: View {
                 Row(id: "breathe", title: String(localized: "Breathe"), icon: "wind", tint: JohanTheme.sleepViolet, destination: AnyView(BreathingView())),
                 Row(id: "intervals", title: String(localized: "Interval Timer"), icon: "timer", tint: JohanTheme.strainBlue, destination: AnyView(IntervalTimerView())),
                 Row(id: "healthspan", title: String(localized: "Healthspan"), icon: "hourglass", tint: JohanTheme.strainBlue, destination: AnyView(JohanHealthspanView())),
-                Row(id: "cycle", title: String(localized: "Cycle"), icon: "drop.degreesign", tint: JohanTheme.recoveryRed, destination: AnyView(JohanCycleView()))
+                Row(id: "cycle", title: String(localized: "Cycle"), icon: "drop.degreesign", tint: JohanTheme.recoveryRed, destination: AnyView(JohanCycleView())),
+                Row(id: "hydration", title: String(localized: "Hydration"), icon: "drop.fill", tint: JohanTheme.strainBlue, destination: AnyView(HydrationView())),
+                Row(id: "caffeine", title: String(localized: "Caffeine"), icon: "cup.and.saucer.fill", tint: JohanTheme.caloriesOrange, destination: AnyView(JohanCaffeineScreen()))
             ]),
             (String(localized: "Insights"), [
                 Row(id: "week", title: String(localized: "Weekly Review"), icon: "calendar", tint: JohanTheme.recoveryGreen, destination: AnyView(JohanWeekView())),
@@ -62,15 +64,20 @@ struct JohanMoreView: View {
                 Row(id: "compare", title: String(localized: "Compare"), icon: "arrow.left.arrow.right", tint: JohanTheme.strainBlue, destination: AnyView(CompareView())),
                 Row(id: "labBook", title: String(localized: "Lab Book"), icon: "testtube.2", tint: JohanTheme.recoveryRed, destination: AnyView(LabBookView())),
                 Row(id: "hub", title: String(localized: "What Moves You"), icon: "wand.and.sparkles", tint: JohanTheme.sleepViolet, destination: AnyView(InsightsHubView())),
-                Row(id: "watchCompare", title: String(localized: "MG vs Watch"), icon: "applewatch", tint: JohanTheme.strainBlue, destination: AnyView(JohanWatchCompareView()))
+                Row(id: "watchCompare", title: String(localized: "MG vs Watch"), icon: "applewatch", tint: JohanTheme.strainBlue, destination: AnyView(JohanWatchCompareView())),
+                Row(id: "intelligence", title: String(localized: "Intelligence"), icon: "brain.head.profile", tint: JohanTheme.sleepViolet, destination: AnyView(IntelligenceView()))
             ]),
             (String(localized: "Strap & App"), [
                 Row(id: "alarmClock", title: String(localized: "Alarm Clock"), icon: "alarm.fill", tint: JohanTheme.recoveryYellow, destination: AnyView(JohanAlarmsView())),
                 Row(id: "alarms", title: String(localized: "Strap Alarm"), icon: "bed.double.fill", tint: JohanTheme.recoveryYellow, destination: AnyView(SmartAlarmView())),
                 Row(id: "alarmLink", title: String(localized: "Alarm Vibration"), icon: "alarm.waves.left.and.right", tint: JohanTheme.recoveryYellow, destination: AnyView(JohanAlarmLinkView())),
                 Row(id: "steps", title: String(localized: "Calibrate Steps"), icon: "shoeprints.fill", tint: JohanTheme.recoveryGreen, destination: AnyView(JohanStepCalibrationView())),
+                Row(id: "automations", title: String(localized: "Automations"), icon: "wand.and.stars", tint: JohanTheme.sleepViolet, destination: AnyView(AutomationsView())),
+                Row(id: "powerSaving", title: String(localized: "Power saving"), icon: "battery.25", tint: JohanTheme.recoveryGreen, destination: AnyView(PowerSavingView())),
                 Row(id: "devices", title: String(localized: "Devices"), icon: JohanStrapGlyph.iconName, tint: Self.neutral, destination: AnyView(DevicesView())),
                 Row(id: "backup", title: String(localized: "Backup & Sync"), icon: "externaldrive.fill.badge.icloud", tint: Self.neutral, destination: AnyView(BackupSyncView())),
+                Row(id: "siri", title: String(localized: "Siri & Shortcuts"), icon: "mic.fill", tint: Self.neutral, destination: AnyView(SiriShortcutsSettingsView())),
+                Row(id: "testCentre", title: String(localized: "Test Centre"), icon: "stethoscope", tint: Self.neutral, destination: AnyView(TestCentreView())),
                 Row(id: "settings", title: String(localized: "Settings"), icon: "gearshape.fill", tint: Self.neutral, destination: AnyView(SettingsView()))
             ]),
             (String(localized: "Classic View"), [
@@ -423,6 +430,19 @@ private struct JohanRowStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background(Color.white.opacity(configuration.isPressed ? 0.06 : 0))
+    }
+}
+/// The caffeine log on its own screen. The card is the one Journal & Insights hosts, reading the same
+/// shared `CaffeineLogStore`, so an intake logged in either place shows in both.
+private struct JohanCaffeineScreen: View {
+    var body: some View {
+        ScrollView {
+            CaffeineLogCard()
+                .padding(.horizontal, JohanTheme.Metrics.screenHPadding)
+                .padding(.top, 8)
+                .padding(.bottom, 32)
+        }
+        .scrollIndicators(.hidden)
     }
 }
 #endif
