@@ -205,6 +205,11 @@ struct JohanSleepCoachView: View {
             stagesCard(sleep).johanStagger(1)
             heartRateCard(sleep).johanStagger(2)
             coverageCard.johanStagger(2)
+            // The original Sleep tab's dial, fed the same night: slept window against the body clock's
+            // ideal one. Renders nothing until the rhythm fit is readable.
+            BodyClockDialSection(actualBedHour: SleepView.localClockHour(night.session.effectiveStartTs),
+                                 actualWakeHour: SleepView.localClockHour(night.session.endTs))
+                .johanStagger(2)
         } else {
             sectionTitle(String(localized: "Last night"))
             JohanCard {
