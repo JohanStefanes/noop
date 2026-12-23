@@ -1312,6 +1312,21 @@ final class HealthKitBridge: ObservableObject {
             let start = Date(timeIntervalSince1970: TimeInterval(row.startTs))
             let end = Date(timeIntervalSince1970: TimeInterval(row.endTs))
             guard end > start else { continue }
+            let energyType = HKQuantityType(.activeEnergyBurned)
+            let kcal = store.authorizationStatus(for: energyType) == .sharingAuthorized
+                ? HealthWriteback.exportableAmount(row.energyKcal) : nil
+            let distanceType = Self.distanceTypeId(forSport: row.sport).map { HKQuantityType($0) }
+            let meters = distanceType.map { store.authorizationStatus(for: $0) == .sharingAuthorized } == true
+                ? HealthWriteback.exportableAmount(row.distanceM) : nil
+            // Creating a sample HealthKit considers invalid raises an NSException, which `do/catch` below
+            // cannot catch: one such row closed the app after every launch. Skip the whole row, since a
+            // workout longer than HealthKit allows is a bad record, not one to export without its energy.
+            var written: [HKSampleType] = [HKObjectType.workoutType()]
+            if kcal != nil { written.append(energyType) }
+            if meters != nil, let distanceType { written.append(distanceType) }
+            let limits = written.filter(\.isMaximumDurationRestricted).map(\.maximumAllowedDuration)
+            guard HealthWriteback.workoutSpanIsExportable(startTs: row.startTs, endTs: row.endTs,
+                                                          maxDurations: limits) else { continue }
             let config = HKWorkoutConfiguration()
             config.activityType = Self.activityType(forSport: row.sport)
             let builder = HKWorkoutBuilder(healthStore: store, configuration: config, device: .local())
@@ -1319,17 +1334,12 @@ final class HealthKitBridge: ObservableObject {
                 try await builder.beginCollection(at: start)
                 try await builder.addMetadata([HKMetadataKeyExternalUUID: key(row)])
                 var extras: [HKSample] = []
-                if let kcal = row.energyKcal, kcal > 0,
-                   let t = HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned),
-                   store.authorizationStatus(for: t) == .sharingAuthorized {
-                    extras.append(HKQuantitySample(type: t, quantity: .init(unit: .kilocalorie(), doubleValue: kcal),
+                if let kcal {
+                    extras.append(HKQuantitySample(type: energyType, quantity: .init(unit: .kilocalorie(), doubleValue: kcal),
                                                    start: start, end: end))
                 }
-                if let meters = row.distanceM, meters > 0,
-                   let id = Self.distanceTypeId(forSport: row.sport),
-                   let t = HKQuantityType.quantityType(forIdentifier: id),
-                   store.authorizationStatus(for: t) == .sharingAuthorized {
-                    extras.append(HKQuantitySample(type: t, quantity: .init(unit: .meter(), doubleValue: meters),
+                if let meters, let distanceType {
+                    extras.append(HKQuantitySample(type: distanceType, quantity: .init(unit: .meter(), doubleValue: meters),
                                                    start: start, end: end))
                 }
                 if !extras.isEmpty { try await builder.addSamples(extras) }
