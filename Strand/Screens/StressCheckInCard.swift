@@ -36,6 +36,23 @@ final class StressNudgeCenter: ObservableObject {
     }
 
     func dismiss() { pending = nil }
+
+    /// True once a host outside Breathe accepted the nudge and is about to present Breathe, which then
+    /// starts the one-minute cue itself. Not published: nothing renders from it.
+    private var cueRequested = false
+
+    /// Accept the pending nudge from a card that does not own the breathing session (the JohanUI Today
+    /// card). Clears the nudge and leaves a one-shot request for Breathe to pick up when it appears.
+    func requestCue() {
+        cueRequested = true
+        dismiss()
+    }
+
+    /// Breathe calls this once on appear. Returns whether a cue was requested, and clears the request.
+    func consumeCueRequest() -> Bool {
+        defer { cueRequested = false }
+        return cueRequested
+    }
 }
 
 /// The dismissible Stress check-in card. Self-contained — pass the `StressNudgeCenter` and a

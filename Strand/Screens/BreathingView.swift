@@ -233,6 +233,8 @@ private struct BreathingContent: View {
             model.startRealtimeHR()
             controllerBox.prepare(model: model, live: live)
             if audioCues { tonePlayer.activate() }
+            // A stress check-in accepted outside this screen: start the same one-minute cue its own card does.
+            if nudgeCenter.consumeCueRequest() { startOneMinuteCue() }
         }
         .onDisappear { model.stopRealtimeHR(); stop(); controller.stop(); tonePlayer.deactivate() }
     }
