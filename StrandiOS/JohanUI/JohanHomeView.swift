@@ -52,7 +52,11 @@ struct JohanHomeView: View {
                     .background { introTargetReader(size: ringSize, recColor: recColor) }
                 statsRow(s, recColor: recColor).johanStagger(2)
                 statusCard(s, zone: zone).padding(.top, 6).johanStagger(3)
-                if s.isToday { JohanAutoWorkoutCard() }
+                if s.isToday {
+                    JohanHealthAlertCard()
+                    JohanStressCheckInCard()
+                    JohanAutoWorkoutCard()
+                }
                 // Both cards take the taller one's height, so the row reads as one band.
                 JohanAdaptiveStack(spacing: 12) {
                     JohanCard(padding: 14) { liveHRContent.frame(maxHeight: .infinity, alignment: .top) }
