@@ -38,7 +38,8 @@ struct JohanStrainView: View {
                     .johanStagger(0)
                 if model.loaded {
                     historyCard.johanStagger(1)
-                    workoutsCard.johanStagger(2)
+                    JohanTrainingLoadCard().johanStagger(2)
+                    workoutsCard.johanStagger(3)
                 } else {
                     JohanPlaceholderCard(height: 180)
                     JohanPlaceholderCard(height: 160)
