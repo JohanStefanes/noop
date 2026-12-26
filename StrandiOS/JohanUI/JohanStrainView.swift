@@ -103,6 +103,10 @@ struct JohanStrainView: View {
                 if let band = s.targetBand {
                     JohanTargetBand(band: band, current: s.strain21, color: color)
                 }
+                if let bonus = s.strengthBonus21 {
+                    Text(Self.strengthCreditText(bonus: bonus, boostUntil: JohanStrengthCredit.current.boostUntil))
+                        .font(.system(.footnote)).foregroundStyle(JohanTheme.textSecondary)
+                }
             }
         }
     }
@@ -120,6 +124,15 @@ struct JohanStrainView: View {
             return isToday ? String(localized: "Above the target range, give yourself some rest.") : String(localized: "Was above the target range.")
         }
         return isToday ? String(localized: "In the target range.") : String(localized: "Was in the target range.")
+    }
+
+    /// Says how much of today's figure is strength credit, and until when sessions get the comeback boost.
+    static func strengthCreditText(bonus: Double, boostUntil: Int, now: Date = Date()) -> String {
+        let credit = String(localized: "Includes +\(String(format: "%.1f", bonus)) for strength training, estimated from how hard the session was.")
+        let end = Date(timeIntervalSince1970: TimeInterval(boostUntil))
+        guard end > now else { return credit }
+        let day = end.formatted(.dateTime.day().month())
+        return credit + " " + String(localized: "Comeback boost until \(day).")
     }
 
     // MARK: History
