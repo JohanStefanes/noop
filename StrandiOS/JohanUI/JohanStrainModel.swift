@@ -11,7 +11,7 @@ final class JohanStrainModel: ObservableObject {
 
     struct Day: Equatable {
         let day: String
-        /// Effort on the WHOOP-style 0-21 axis; nil when the day has no stored Effort.
+        /// Effort on the WHOOP-style 0-21 axis, strength credit included; nil when the day has neither.
         let strain21: Double?
     }
 
@@ -49,10 +49,12 @@ final class JohanStrainModel: ObservableObject {
         let cal = Calendar.current
         let today = Repository.logicalDay(Date())
         let byDay = Dictionary(repo.days.map { ($0.day, $0) }, uniquingKeysWith: { _, last in last })
+        // Strength sessions count toward the shown Effort (`JohanStrengthCredit`), as on Home.
+        let credit = await JohanStrengthCredit.refresh(repo: repo)
         history = (0..<Self.historyDays).reversed().map { back in
             let date = cal.date(byAdding: .day, value: -back, to: today) ?? today
             let key = Repository.localDayKey(date)
-            return Day(day: key, strain21: byDay[key]?.strain.map { UnitFormatter.effortValue($0, scale: .whoop) })
+            return Day(day: key, strain21: credit.strain21(byDay[key]?.strain, day: key))
         }
 
         let rows = await repo.workoutRows(days: Self.workoutWindowDays)

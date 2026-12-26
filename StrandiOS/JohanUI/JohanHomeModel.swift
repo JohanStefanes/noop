@@ -26,8 +26,11 @@ final class JohanHomeModel: ObservableObject {
         var isToday = true
         var recovery: Double?
         var sleepPct: Double?
-        /// Effort on WHOOP-style 0-21 axis (display conversion of the stored 0-100 value).
+        /// Effort on WHOOP-style 0-21 axis (display conversion of the stored 0-100 value), with the day's
+        /// strength credit added (`JohanStrengthCredit`).
         var strain21: Double?
+        /// How much of `strain21` is strength credit, nil on a day without one.
+        var strengthBonus21: Double?
         /// Nights already banked toward the recovery baseline (0..<Baselines.minNightsSeed) while it is
         /// forming, nil once recovery is available.
         var calibrationNights: Int?
@@ -119,7 +122,12 @@ final class JohanHomeModel: ObservableObject {
         var out: [String: DayRings] = [:]
         for d in repo.days {
             out[d.day, default: DayRings()].recovery = d.recovery
-            out[d.day, default: DayRings()].strain21 = d.strain.map { UnitFormatter.effortValue($0, scale: .whoop) }
+        }
+        let credit = await JohanStrengthCredit.refresh(repo: repo)
+        // Every stored day, plus a day that has a strength session but no stored Effort yet.
+        let storedByDay = Dictionary(repo.days.map { ($0.day, $0.strain) }, uniquingKeysWith: { _, last in last })
+        for day in Set(storedByDay.keys).union(credit.creditByDay.keys) {
+            out[day, default: DayRings()].strain21 = credit.strain21(storedByDay[day] ?? nil, day: day)
         }
         for p in sleep { out[p.day, default: DayRings()].sleepPct = p.value }
         if out != dayRings { dayRings = out }
@@ -186,6 +194,7 @@ final class JohanHomeModel: ObservableObject {
             spo2CandidateByDay = [:]
         }
 
+        await JohanStrengthCredit.refresh(repo: repo)
         var effort = strainStored
         if isToday {
             let start = Int(Calendar.current.startOfDay(for: Repository.logicalDay(Date())).timeIntervalSince1970)
@@ -217,7 +226,10 @@ final class JohanHomeModel: ObservableObject {
         s.isToday = isToday
         s.recovery = row?.recovery
         s.sleepPct = sleepPct
-        s.strain21 = effort.map { UnitFormatter.effortValue($0, scale: .whoop) }
+        // One resolver for the hero, the strip and the Strain screen, so they cannot disagree.
+        let raw21 = effort.map { UnitFormatter.effortValue($0, scale: .whoop) }
+        s.strain21 = JohanStrengthCredit.current.strain21(effort, day: key)
+        if let shown = s.strain21, shown - (raw21 ?? 0) >= 0.05 { s.strengthBonus21 = shown - (raw21 ?? 0) }
         if row?.recovery == nil, let n = calNights {
             s.calibrationNights = min(n, calibrationLength - 1)
         }

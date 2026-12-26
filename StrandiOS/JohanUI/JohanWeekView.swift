@@ -44,7 +44,7 @@ struct JohanWeekReview: Equatable, Identifiable {
         let days = keys.map { key -> Day in
             let r = byDay[key]
             return Day(key: key, recovery: r?.recovery, sleepMin: r?.totalSleepMin,
-                       strain21: r?.strain.map { UnitFormatter.effortValue($0, scale: .whoop) })
+                       strain21: JohanStrengthCredit.current.strain21(r?.strain, day: key))
         }
         return JohanWeekReview(weekStart: weekStart, days: days,
                                averages: averages(keys.compactMap { byDay[$0] }),
@@ -55,7 +55,7 @@ struct JohanWeekReview: Equatable, Identifiable {
         func mean(_ values: [Double]) -> Double? { values.isEmpty ? nil : values.reduce(0, +) / Double(values.count) }
         return Averages(recovery: mean(rows.compactMap(\.recovery)),
                         sleepMin: mean(rows.compactMap(\.totalSleepMin).filter { $0 > 0 }),
-                        strain21: mean(rows.compactMap(\.strain).map { UnitFormatter.effortValue($0, scale: .whoop) }),
+                        strain21: mean(rows.compactMap { JohanStrengthCredit.current.strain21($0.strain, day: $0.day) }),
                         hrv: mean(rows.compactMap(\.avgHrv)),
                         restingHR: mean(rows.compactMap(\.restingHr).map(Double.init)))
     }
